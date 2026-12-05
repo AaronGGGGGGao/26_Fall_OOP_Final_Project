@@ -1,5 +1,10 @@
+package violetwall.gui;
+
 import javax.swing.*;
 import java.awt.*;
+
+import violetwall.logic.DataManager;
+import violetwall.model.User;
 
 /** Use case 12 Login. Also the entry point to Register. */
 public class LoginPanel extends JPanel {

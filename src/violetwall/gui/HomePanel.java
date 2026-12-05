@@ -1,6 +1,11 @@
+package violetwall.gui;
+
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
+
+import violetwall.logic.DataManager;
+import violetwall.model.Post;
 
 /** Use case 01 View Post (home feed) and the student's starting point. */
 public class HomePanel extends JPanel {

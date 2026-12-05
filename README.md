@@ -1,4 +1,4 @@
-# VioletWall - GUI layer
+# VioletWall
 
 Java Swing GUI for VioletWall. One `MainGUI` window that switches panels with `CardLayout`.
 
@@ -6,21 +6,22 @@ Java Swing GUI for VioletWall. One `MainGUI` window that switches panels with `C
 
 | Folder | What | Owner |
 |---|---|---|
-| `src/gui/` | `MainGUI`, the 8 panels, `Main` (entry point), `PostListView` + `UiKit` (GUI helpers) | GUI |
-| `src/model/` | `User`, `Post`, `Comment`, `Report` + enums `Role`, `PostStatus`, `ReportStatus`, `Category` | shared |
-| `src/stub/` | **Temporary** in-memory `DataManager` so the GUI runs before the real one exists | delete when the real DataManager is merged |
-
-All classes are in the default package (no `package` line), matching the class diagram.
+| `src/violetwall/gui/` | `MainGUI`, the 8 panels, `Main` (entry point), `PostListView` + `UiKit` (GUI helpers) | GUI |
+| `src/violetwall/model/` | `User`, `Post`, `Comment`, `Report` + enums `Role`, `PostStatus`, `ReportStatus`, `Category` | shared |
+| `src/violetwall/logic/` | `DataManager` and session logic | logic |
+| `src/violetwall/data/` | `Database` and SQLite queries | database |
 
 ## Run
 
+From the project root with JDK 21:
+
 ```bash
 mkdir -p out
-javac -d out $(find src -name '*.java')
-java -cp out Main
+find src -name '*.java' -print0 | xargs -0 javac -cp lib/sqlite-jdbc.jar -d out
+java -cp "out:lib/sqlite-jdbc.jar" violetwall.gui.Main
 ```
 
-Demo accounts (stub only): `alice / alice123`, `bob / bob123` (students), `admin / admin123` (administrator).
+The first launch creates `database/violetwall.db`. Use Register to create a student account.
 
 ## What the GUI expects from DataManager
 
@@ -33,10 +34,10 @@ Every public method in the class diagram is used with exactly that signature, pl
 5. **Return `null` / `false` on failure** (`createPost`, `addComment`, `getPostDetails`, `login`, ...). The GUI shows the error message.
 6. **`Post` objects from `getPostDetails`** must have `comments`, `liked` (for the current user), `likeCount` and `publicAuthorName` (`"Anonymous"` if anonymous) filled in. List methods need at least `likeCount` and `publicAuthorName`.
 7. **`Report` objects from `getPendingReports` / `getReportDetails`** must have `post` filled in.
-8. **`Main` creates `new DataManager()`** - change that one line if the real constructor takes arguments (e.g. a `Database`).
+8. **`Main` creates `new DataManager(new Database())`**, so every panel uses the SQLite-backed instance.
 
-Model getters follow standard naming (`getPostId()`, `isAnonymous()`, `isCommentsEnabled()`, ...). See `src/model/`.
+Model getters follow standard naming (`getPostId()`, `isAnonymous()`, `isCommentsEnabled()`, ...). See `src/violetwall/model/`.
 
 ## Known gap
 
-`Comment` has no author name, so non-anonymous comments show as "Student #id" ("You" for your own). If you want real usernames, add `publicAuthorName` to `Comment` the same way `Post` has it.
+The comment view displays "Student #id" for other students' non-anonymous comments and "You" for your own.

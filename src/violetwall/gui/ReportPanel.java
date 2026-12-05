@@ -1,6 +1,12 @@
+package violetwall.gui;
+
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
+
+import violetwall.logic.DataManager;
+import violetwall.model.Post;
+import violetwall.model.Report;
 
 /** Administrator home. Use cases 09 Process Report and 10 Remove Post. */
 public class ReportPanel extends JPanel {

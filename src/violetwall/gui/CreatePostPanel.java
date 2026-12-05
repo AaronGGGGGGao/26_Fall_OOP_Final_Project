@@ -1,5 +1,11 @@
+package violetwall.gui;
+
 import javax.swing.*;
 import java.awt.*;
+
+import violetwall.logic.DataManager;
+import violetwall.model.Category;
+import violetwall.model.Post;
 
 /** Use cases 03 Create Post, 04 Disable Comment, 15 Post Anonymously. */
 public class CreatePostPanel extends JPanel {

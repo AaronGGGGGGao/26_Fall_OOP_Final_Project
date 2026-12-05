@@ -1,6 +1,11 @@
+package violetwall.gui;
+
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
+
+import violetwall.logic.DataManager;
+import violetwall.model.Post;
 
 /** Use cases 14 Browse Own Posts and 05b Delete Own Post (from My Posts). */
 public class MyPostsPanel extends JPanel {

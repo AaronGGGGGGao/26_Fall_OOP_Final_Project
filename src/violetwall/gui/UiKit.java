@@ -1,7 +1,11 @@
+package violetwall.gui;
+
 import javax.swing.*;
 import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+
+import violetwall.model.Category;
 
 /**
  * Shared look-and-feel helpers so every panel looks consistent.

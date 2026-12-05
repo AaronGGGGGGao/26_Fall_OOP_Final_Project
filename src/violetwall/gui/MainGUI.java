@@ -1,5 +1,11 @@
+package violetwall.gui;
+
 import javax.swing.*;
 import java.awt.*;
+
+import violetwall.logic.DataManager;
+import violetwall.model.Role;
+import violetwall.model.User;
 
 /**
  * The single application window. All screens are JPanels inside a CardLayout;

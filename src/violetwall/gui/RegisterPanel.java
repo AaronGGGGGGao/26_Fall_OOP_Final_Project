@@ -1,5 +1,9 @@
+package violetwall.gui;
+
 import javax.swing.*;
 import java.awt.*;
+
+import violetwall.logic.DataManager;
 
 /** Use case 11 Register Account. Creates a Student account only. */
 public class RegisterPanel extends JPanel {

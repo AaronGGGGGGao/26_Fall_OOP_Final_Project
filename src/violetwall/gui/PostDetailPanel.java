@@ -1,5 +1,12 @@
+package violetwall.gui;
+
 import javax.swing.*;
 import java.awt.*;
+
+import violetwall.logic.DataManager;
+import violetwall.model.Comment;
+import violetwall.model.Post;
+import violetwall.model.User;
 
 /**
  * Shows one post with its comments.

@@ -1,3 +1,5 @@
+package violetwall.gui;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.KeyEvent;
@@ -5,6 +7,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
 import java.util.function.IntConsumer;
+
+import violetwall.model.Post;
 
 /**
  * Reusable list of posts used by HomePanel, SearchPanel and MyPostsPanel.

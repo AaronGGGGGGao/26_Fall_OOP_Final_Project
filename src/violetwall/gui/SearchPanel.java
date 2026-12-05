@@ -1,6 +1,12 @@
+package violetwall.gui;
+
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
+
+import violetwall.logic.DataManager;
+import violetwall.model.Category;
+import violetwall.model.Post;
 
 /** Use case 02 Search Posts. */
 public class SearchPanel extends JPanel {

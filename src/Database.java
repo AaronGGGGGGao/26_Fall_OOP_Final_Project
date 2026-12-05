@@ -11,12 +11,14 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-import Category;
-import Comment;
-import Post;
-import Report;
-import Role;
-import User;
+import violetwall.model.Category;
+import violetwall.model.Comment;
+import violetwall.model.Post;
+import violetwall.model.PostStatus;
+import violetwall.model.Report;
+import violetwall.model.ReportStatus;
+import violetwall.model.Role;
+import violetwall.model.User;
 
 public class Database {
     private static final String DATABASE_URL = "jdbc:sqlite:database/violetwall.db?foreign_keys=on";
@@ -104,21 +106,25 @@ public class Database {
 
     // Below are methods for the class
     public synchronized List<Post> findVisiblePosts(int categoryId) {
-        String sql = VISIBLE_POSTS + "WHERE p.category_id = ?" + POST_ORDER;
+        boolean allCategories = categoryId == Category.ALL_CATEGORIES_ID;
+        String sql = VISIBLE_POSTS + (allCategories ? "" : "WHERE p.category_id = ?") + POST_ORDER;
 
         try (Connection opened = DriverManager.getConnection(DATABASE_URL);
              PreparedStatement statement = opened.prepareStatement(sql)) {
-            statement.setInt(1, categoryId);
+            if (!allCategories) {
+                statement.setInt(1, categoryId);
+            }
             try (ResultSet rows = statement.executeQuery()) {
                 List<Post> posts = new ArrayList<>();
 
                 while (rows.next()) {
-                    posts.add(new Post(rows.getInt("post_id"), rows.getInt("author_id"),
+                    Post post = new Post(rows.getInt("post_id"), rows.getInt("author_id"),
                             rows.getString("title"), rows.getString("body"),
                             Category.valueOf(rows.getString("category_name")),
                             rows.getBoolean("is_anonymous"), rows.getBoolean("comments_enabled"),
-                            PostStatus.ACTIVE, rows.getString("public_author_name"),
-                            List.of(), false, rows.getInt("like_count")));
+                            PostStatus.ACTIVE, rows.getString("public_author_name"));
+                    post.setLikeCount(rows.getInt("like_count"));
+                    posts.add(post);
                 }
 
                 return posts;
@@ -132,9 +138,11 @@ public class Database {
         String sql = "SELECT " + POST_COLUMNS + """
                 , EXISTS (SELECT 1 FROM post_likes WHERE post_id = p.id AND user_id = ?) AS liked,
                 cm.id AS comment_id, cm.author_id AS commenter_id,
-                cm.body AS comment_body, cm.is_anonymous AS comment_anonymous
+                cm.body AS comment_body, cm.is_anonymous AS comment_anonymous,
+                CASE WHEN cm.is_anonymous = 0 THEN commenter.username END AS comment_author_name
                 """ + VISIBLE_POST_FROM + """
                 LEFT JOIN comments AS cm ON cm.post_id = p.id
+                LEFT JOIN users AS commenter ON commenter.id = cm.author_id
                 WHERE p.id = ?
                 ORDER BY cm.created_at, cm.id
                 """;
@@ -164,12 +172,17 @@ public class Database {
                     int commentId = rows.getInt("comment_id");
                     if (!rows.wasNull()) {
                         comments.add(new Comment(commentId, postId, rows.getInt("commenter_id"),
-                                rows.getString("comment_body"), rows.getBoolean("comment_anonymous")));
+                                rows.getString("comment_body"), rows.getBoolean("comment_anonymous"),
+                                rows.getString("comment_author_name")));
                     }
                 } while (rows.next());
 
-                return new Post(postId, authorId, title, content, category, anonymous, commentsEnabled,
-                        PostStatus.ACTIVE, publicAuthorName, comments, liked, likeCount);
+                Post post = new Post(postId, authorId, title, content, category, anonymous, commentsEnabled,
+                        PostStatus.ACTIVE, publicAuthorName);
+                post.setComments(comments);
+                post.setLiked(liked);
+                post.setLikeCount(likeCount);
+                return post;
             }
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not load post details", exception);
@@ -194,12 +207,13 @@ public class Database {
             try (ResultSet rows = statement.executeQuery()) {
                 List<Post> posts = new ArrayList<>();
                 while (rows.next()) {
-                    posts.add(new Post(rows.getInt("post_id"), rows.getInt("author_id"),
+                    Post post = new Post(rows.getInt("post_id"), rows.getInt("author_id"),
                             rows.getString("title"), rows.getString("body"),
                             Category.valueOf(rows.getString("category_name")),
                             rows.getBoolean("is_anonymous"), rows.getBoolean("comments_enabled"),
-                            PostStatus.ACTIVE, rows.getString("public_author_name"),
-                            List.of(), false, rows.getInt("like_count")));
+                            PostStatus.ACTIVE, rows.getString("public_author_name"));
+                    post.setLikeCount(rows.getInt("like_count"));
+                    posts.add(post);
                 }
                 return posts;
             }
@@ -265,12 +279,13 @@ public class Database {
             try (ResultSet rows = statement.executeQuery()) {
                 List<Post> posts = new ArrayList<>();
                 while (rows.next()) {
-                    posts.add(new Post(rows.getInt("post_id"), rows.getInt("author_id"),
+                    Post post = new Post(rows.getInt("post_id"), rows.getInt("author_id"),
                             rows.getString("title"), rows.getString("body"),
                             Category.valueOf(rows.getString("category_name")),
                             rows.getBoolean("is_anonymous"), rows.getBoolean("comments_enabled"),
-                            PostStatus.ACTIVE, rows.getString("public_author_name"),
-                            List.of(), false, rows.getInt("like_count")));
+                            PostStatus.ACTIVE, rows.getString("public_author_name"));
+                    post.setLikeCount(rows.getInt("like_count"));
+                    posts.add(post);
                 }
 
                 return posts;
@@ -290,12 +305,14 @@ public class Database {
                     return null;
                 }
 
-                return new Post(rows.getInt("post_id"), rows.getInt("author_id"),
+                Post post = new Post(rows.getInt("post_id"), rows.getInt("author_id"),
                         rows.getString("title"), rows.getString("body"),
                         Category.valueOf(rows.getString("category_name")),
                         rows.getBoolean("is_anonymous"), rows.getBoolean("comments_enabled"),
                         PostStatus.valueOf(rows.getString("post_status")),
-                        rows.getString("public_author_name"), List.of(), false, rows.getInt("like_count"));
+                        rows.getString("public_author_name"));
+                post.setLikeCount(rows.getInt("like_count"));
+                return post;
             }
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not find post", exception);
@@ -390,7 +407,8 @@ public class Database {
                 INSERT INTO comments (post_id, author_id, body, is_anonymous)
                 SELECT v.id, u.id, ?, ? FROM visible_posts AS v CROSS JOIN users AS u
                 WHERE v.id = ? AND v.comments_enabled = 1 AND u.id = ?
-                RETURNING id
+                RETURNING id, CASE WHEN is_anonymous = 0 THEN
+                    (SELECT username FROM users WHERE id = comments.author_id) END AS public_author_name
                 """;
 
         try (Connection opened = DriverManager.getConnection(DATABASE_URL)) {
@@ -403,7 +421,10 @@ public class Database {
                     statement.setInt(3, postId);
                     statement.setInt(4, authorId);
                     try (ResultSet rows = statement.executeQuery()) {
-                        comment = rows.next() ? new Comment(rows.getInt(1), postId, authorId, content, anonymous) : null;
+                        comment = rows.next()
+                                ? new Comment(rows.getInt("id"), postId, authorId, content, anonymous,
+                                        rows.getString("public_author_name"))
+                                : null;
                     }
                 }
                 opened.commit();

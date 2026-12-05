@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1256" height="751" viewBox="0 0 1256 751" role="img" aria-labelledby="title desc">
+<title id="title">VioletWall entity–relationship diagram</title>
+<desc id="desc">Six SQLite tables in crow's foot notation. A post belongs to one user and one category and may have many comments, likes and reports. Each comment, like and report belongs to one user. Each report may reference one additional user as reviewer.</desc>
+<style>
+text { fill:#17202b; font-family:Arial,Helvetica,sans-serif }
+.entity {font-size:19px;font-weight:700}
+.field {font-family:Menlo,Consolas,monospace;font-size:14px}
+.type {font-family:Menlo,Consolas,monospace;font-size:12px}
+.key {font-size:10.5px;font-weight:700}
+.constraint {font-family:Menlo,Consolas,monospace;font-size:12px}
+</style>
+<rect width="1256" height="751" fill="white"/>
+<path d="M316,318 L350,318 L350,72.5 L444,72.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M321,313 L321,323" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M328,313 L328,323" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M444,77.5 L433,72.5 L444,67.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<circle cx="426" cy="72.5" r="3.8" fill="white" stroke="#333d49" stroke-width="1.35"/>
+<path d="M316,348 L397,348 L397,227.5 L444,227.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M321,343 L321,353" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M328,343 L328,353" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M444,232.5 L433,227.5 L444,222.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<circle cx="426" cy="227.5" r="3.8" fill="white" stroke="#333d49" stroke-width="1.35"/>
+<path d="M316,380.5 L907,380.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M321,375.5 L321,385.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M328,375.5 L328,385.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M907,385.5 L896,380.5 L907,375.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<circle cx="889" cy="380.5" r="3.8" fill="white" stroke="#333d49" stroke-width="1.35"/>
+<path d="M316,405 L398,405 L398,537.5 L444,537.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M321,400 L321,410" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M328,400 L328,410" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M444,542.5 L433,537.5 L444,532.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<circle cx="426" cy="537.5" r="3.8" fill="white" stroke="#333d49" stroke-width="1.35"/>
+<path d="M316,430 L354,430 L354,662.5 L444,662.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M321,425 L321,435" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<circle cx="334" cy="430" r="3.8" fill="white" stroke="#333d49" stroke-width="1.35"/>
+<path d="M444,667.5 L433,662.5 L444,657.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<circle cx="426" cy="662.5" r="3.8" fill="white" stroke="#333d49" stroke-width="1.35"/>
+<path d="M907,321 L869,321 L869,97.5 L771,97.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M902,326 L902,316" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M895,326 L895,316" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M771,92.5 L782,97.5 L771,102.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<circle cx="789" cy="97.5" r="3.8" fill="white" stroke="#333d49" stroke-width="1.35"/>
+<path d="M907,346 L821,346 L821,252.5 L771,252.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M902,351 L902,341" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M895,351 L895,341" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M771,247.5 L782,252.5 L771,257.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<circle cx="789" cy="252.5" r="3.8" fill="white" stroke="#333d49" stroke-width="1.35"/>
+<path d="M907,517 L843,517 L843,562.5 L771,562.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M902,522 L902,512" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M895,522 L895,512" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M771,557.5 L782,562.5 L771,567.5" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<circle cx="789" cy="562.5" r="3.8" fill="white" stroke="#333d49" stroke-width="1.35"/>
+<path d="M1068,168 L1068,307" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M1073,173 L1063,173" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M1073,180 L1063,180" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<path d="M1063,307 L1068,296 L1073,307" fill="none" stroke="#333d49" stroke-width="1.35"/>
+<circle cx="1068" cy="289" r="3.8" fill="white" stroke="#333d49" stroke-width="1.35"/>
+<g id="users"><rect x="26" y="305" width="290" height="136" fill="white" stroke="#25303c" stroke-width="1.55"/>
+<rect x="27" y="306" width="288" height="34" fill="#eff1f3"/>
+<text x="171.0" y="329" class="entity" text-anchor="middle">users</text>
+<path d="M26,341 L316,341" fill="none" stroke="#25303c" stroke-width="1.35"/>
+<path d="M75,341 L75,441" fill="none" stroke="#c3c9d0" stroke-width="0.8"/>
+<path d="M216,341 L216,441" fill="none" stroke="#c3c9d0" stroke-width="0.8"/>
+<text x="50.5" y="358.0" class="key" text-anchor="middle">PK</text>
+<text x="85" y="358.0" class="field" text-anchor="start">id</text>
+<text x="226" y="358.0" class="type" text-anchor="start">INTEGER</text>
+<text x="50.5" y="383.0" class="key" text-anchor="middle">UQ</text>
+<text x="85" y="383.0" class="field" text-anchor="start">username</text>
+<text x="226" y="383.0" class="type" text-anchor="start">TEXT</text>
+<text x="50.5" y="408.0" class="key" text-anchor="middle"></text>
+<text x="85" y="408.0" class="field" text-anchor="start">password_hash</text>
+<text x="226" y="408.0" class="type" text-anchor="start">TEXT</text>
+<text x="50.5" y="433.0" class="key" text-anchor="middle"></text>
+<text x="85" y="433.0" class="field" text-anchor="start">role</text>
+<text x="226" y="433.0" class="type" text-anchor="start">TEXT</text>
+</g>
+<g id="post_likes"><rect x="444" y="24" width="327" height="86" fill="white" stroke="#25303c" stroke-width="1.55"/>
+<rect x="445" y="25" width="325" height="34" fill="#eff1f3"/>
+<text x="607.5" y="48" class="entity" text-anchor="middle">post_likes</text>
+<path d="M444,60 L771,60" fill="none" stroke="#25303c" stroke-width="1.35"/>
+<path d="M493,60 L493,110" fill="none" stroke="#c3c9d0" stroke-width="0.8"/>
+<path d="M671,60 L671,110" fill="none" stroke="#c3c9d0" stroke-width="0.8"/>
+<text x="468.5" y="77.0" class="key" text-anchor="middle">PK FK</text>
+<text x="503" y="77.0" class="field" text-anchor="start">user_id</text>
+<text x="681" y="77.0" class="type" text-anchor="start">INTEGER</text>
+<text x="468.5" y="102.0" class="key" text-anchor="middle">PK FK</text>
+<text x="503" y="102.0" class="field" text-anchor="start">post_id</text>
+<text x="681" y="102.0" class="type" text-anchor="start">INTEGER</text>
+</g>
+<g id="comments"><rect x="444" y="154" width="327" height="186" fill="white" stroke="#25303c" stroke-width="1.55"/>
+<rect x="445" y="155" width="325" height="34" fill="#eff1f3"/>
+<text x="607.5" y="178" class="entity" text-anchor="middle">comments</text>
+<path d="M444,190 L771,190" fill="none" stroke="#25303c" stroke-width="1.35"/>
+<path d="M493,190 L493,340" fill="none" stroke="#c3c9d0" stroke-width="0.8"/>
+<path d="M671,190 L671,340" fill="none" stroke="#c3c9d0" stroke-width="0.8"/>
+<text x="468.5" y="207.0" class="key" text-anchor="middle">PK</text>
+<text x="503" y="207.0" class="field" text-anchor="start">id</text>
+<text x="681" y="207.0" class="type" text-anchor="start">INTEGER</text>
+<text x="468.5" y="232.0" class="key" text-anchor="middle">FK</text>
+<text x="503" y="232.0" class="field" text-anchor="start">author_id</text>
+<text x="681" y="232.0" class="type" text-anchor="start">INTEGER</text>
+<text x="468.5" y="257.0" class="key" text-anchor="middle">FK</text>
+<text x="503" y="257.0" class="field" text-anchor="start">post_id</text>
+<text x="681" y="257.0" class="type" text-anchor="start">INTEGER</text>
+<text x="468.5" y="282.0" class="key" text-anchor="middle"></text>
+<text x="503" y="282.0" class="field" text-anchor="start">body</text>
+<text x="681" y="282.0" class="type" text-anchor="start">TEXT</text>
+<text x="468.5" y="307.0" class="key" text-anchor="middle"></text>
+<text x="503" y="307.0" class="field" text-anchor="start">is_anonymous</text>
+<text x="681" y="307.0" class="type" text-anchor="start">INTEGER</text>
+<text x="468.5" y="332.0" class="key" text-anchor="middle"></text>
+<text x="503" y="332.0" class="field" text-anchor="start">created_at</text>
+<text x="681" y="332.0" class="type" text-anchor="start">TEXT</text>
+</g>
+<g id="reports"><rect x="444" y="464" width="327" height="261" fill="white" stroke="#25303c" stroke-width="1.55"/>
+<rect x="445" y="465" width="325" height="34" fill="#eff1f3"/>
+<text x="607.5" y="488" class="entity" text-anchor="middle">reports</text>
+<path d="M444,500 L771,500" fill="none" stroke="#25303c" stroke-width="1.35"/>
+<path d="M493,500 L493,700" fill="none" stroke="#c3c9d0" stroke-width="0.8"/>
+<path d="M671,500 L671,700" fill="none" stroke="#c3c9d0" stroke-width="0.8"/>
+<text x="468.5" y="517.0" class="key" text-anchor="middle">PK</text>
+<text x="503" y="517.0" class="field" text-anchor="start">id</text>
+<text x="681" y="517.0" class="type" text-anchor="start">INTEGER</text>
+<text x="468.5" y="542.0" class="key" text-anchor="middle">FK</text>
+<text x="503" y="542.0" class="field" text-anchor="start">reporter_id</text>
+<text x="681" y="542.0" class="type" text-anchor="start">INTEGER</text>
+<text x="468.5" y="567.0" class="key" text-anchor="middle">FK</text>
+<text x="503" y="567.0" class="field" text-anchor="start">post_id</text>
+<text x="681" y="567.0" class="type" text-anchor="start">INTEGER</text>
+<text x="468.5" y="592.0" class="key" text-anchor="middle"></text>
+<text x="503" y="592.0" class="field" text-anchor="start">reason</text>
+<text x="681" y="592.0" class="type" text-anchor="start">TEXT</text>
+<text x="468.5" y="617.0" class="key" text-anchor="middle"></text>
+<text x="503" y="617.0" class="field" text-anchor="start">created_at</text>
+<text x="681" y="617.0" class="type" text-anchor="start">TEXT</text>
+<text x="468.5" y="642.0" class="key" text-anchor="middle"></text>
+<text x="503" y="642.0" class="field" text-anchor="start">decision</text>
+<text x="681" y="642.0" class="type" text-anchor="start">TEXT NULL</text>
+<text x="468.5" y="667.0" class="key" text-anchor="middle">FK</text>
+<text x="503" y="667.0" class="field" text-anchor="start">reviewed_by</text>
+<text x="681" y="667.0" class="type" text-anchor="start">INTEGER NULL</text>
+<text x="468.5" y="692.0" class="key" text-anchor="middle"></text>
+<text x="503" y="692.0" class="field" text-anchor="start">reviewed_at</text>
+<text x="681" y="692.0" class="type" text-anchor="start">TEXT NULL</text>
+<path d="M444,700 L771,700" fill="none" stroke="#929ba5" stroke-width="0.9"/>
+<text x="454" y="717" class="constraint" text-anchor="start">UNIQUE (post_id, reporter_id)</text>
+</g>
+<g id="categories"><rect x="907" y="82" width="323" height="86" fill="white" stroke="#25303c" stroke-width="1.55"/>
+<rect x="908" y="83" width="321" height="34" fill="#eff1f3"/>
+<text x="1068.5" y="106" class="entity" text-anchor="middle">categories</text>
+<path d="M907,118 L1230,118" fill="none" stroke="#25303c" stroke-width="1.35"/>
+<path d="M956,118 L956,168" fill="none" stroke="#c3c9d0" stroke-width="0.8"/>
+<path d="M1130,118 L1130,168" fill="none" stroke="#c3c9d0" stroke-width="0.8"/>
+<text x="931.5" y="135.0" class="key" text-anchor="middle">PK</text>
+<text x="966" y="135.0" class="field" text-anchor="start">id</text>
+<text x="1140" y="135.0" class="type" text-anchor="start">INTEGER</text>
+<text x="931.5" y="160.0" class="key" text-anchor="middle">UQ</text>
+<text x="966" y="160.0" class="field" text-anchor="start">name</text>
+<text x="1140" y="160.0" class="type" text-anchor="start">TEXT</text>
+</g>
+<g id="posts"><rect x="907" y="307" width="323" height="261" fill="white" stroke="#25303c" stroke-width="1.55"/>
+<rect x="908" y="308" width="321" height="34" fill="#eff1f3"/>
+<text x="1068.5" y="331" class="entity" text-anchor="middle">posts</text>
+<path d="M907,343 L1230,343" fill="none" stroke="#25303c" stroke-width="1.35"/>
+<path d="M956,343 L956,568" fill="none" stroke="#c3c9d0" stroke-width="0.8"/>
+<path d="M1130,343 L1130,568" fill="none" stroke="#c3c9d0" stroke-width="0.8"/>
+<text x="931.5" y="360.0" class="key" text-anchor="middle">PK</text>
+<text x="966" y="360.0" class="field" text-anchor="start">id</text>
+<text x="1140" y="360.0" class="type" text-anchor="start">INTEGER</text>
+<text x="931.5" y="385.0" class="key" text-anchor="middle">FK</text>
+<text x="966" y="385.0" class="field" text-anchor="start">author_id</text>
+<text x="1140" y="385.0" class="type" text-anchor="start">INTEGER</text>
+<text x="931.5" y="410.0" class="key" text-anchor="middle">FK</text>
+<text x="966" y="410.0" class="field" text-anchor="start">category_id</text>
+<text x="1140" y="410.0" class="type" text-anchor="start">INTEGER</text>
+<text x="931.5" y="435.0" class="key" text-anchor="middle"></text>
+<text x="966" y="435.0" class="field" text-anchor="start">title</text>
+<text x="1140" y="435.0" class="type" text-anchor="start">TEXT</text>
+<text x="931.5" y="460.0" class="key" text-anchor="middle"></text>
+<text x="966" y="460.0" class="field" text-anchor="start">body</text>
+<text x="1140" y="460.0" class="type" text-anchor="start">TEXT</text>
+<text x="931.5" y="485.0" class="key" text-anchor="middle"></text>
+<text x="966" y="485.0" class="field" text-anchor="start">is_anonymous</text>
+<text x="1140" y="485.0" class="type" text-anchor="start">INTEGER</text>
+<text x="931.5" y="510.0" class="key" text-anchor="middle"></text>
+<text x="966" y="510.0" class="field" text-anchor="start">comments_enabled</text>
+<text x="1140" y="510.0" class="type" text-anchor="start">INTEGER</text>
+<text x="931.5" y="535.0" class="key" text-anchor="middle"></text>
+<text x="966" y="535.0" class="field" text-anchor="start">created_at</text>
+<text x="1140" y="535.0" class="type" text-anchor="start">TEXT</text>
+<text x="931.5" y="560.0" class="key" text-anchor="middle"></text>
+<text x="966" y="560.0" class="field" text-anchor="start">author_deleted_at</text>
+<text x="1140" y="560.0" class="type" text-anchor="start">TEXT NULL</text>
+</g>
+</svg>

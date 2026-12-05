@@ -37,7 +37,3 @@ Every public method in the class diagram is used with exactly that signature, pl
 8. **`Main` creates `new DataManager(new Database())`**, so every panel uses the SQLite-backed instance.
 
 Model getters follow standard naming (`getPostId()`, `isAnonymous()`, `isCommentsEnabled()`, ...). See `src/violetwall/model/`.
-
-## Known gap
-
-The comment view displays "Student #id" for other students' non-anonymous comments and "You" for your own.

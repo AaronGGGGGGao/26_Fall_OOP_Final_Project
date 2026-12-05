@@ -1,13 +1,18 @@
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 public class Database {
+    private static final String DATABASE_URL = "jdbc:sqlite:database/violetwall.db?foreign_keys=on";
+
     private static final String CATEGORY_ENUM_NAME = """
             CASE c.name
                 WHEN 'Academics' THEN 'ACADEMICS'
@@ -47,37 +52,58 @@ public class Database {
               AND EXISTS (SELECT 1 FROM users WHERE id = ? AND role = 'admin')
             """;
 
-    private final Connection connection;
+    // Database connection reference
+    private Connection connection;
 
-    /** Constructor - takes an initialized SQLite connection in auto-commit mode. */
-    public Database(Connection connection) {
-        this.connection = Objects.requireNonNull(connection, "connection");
-        try {
-            if (!connection.getAutoCommit()) {
-                throw new IllegalArgumentException("Database requires an auto-commit connection");
-            }
-            try (Statement statement = connection.createStatement()) {
-                statement.execute("PRAGMA foreign_keys = ON");
-                try (ResultSet rows = statement.executeQuery("PRAGMA foreign_keys")) {
-                    if (!rows.next() || !rows.getBoolean(1)) {
-                        throw new SQLException("SQLite foreign keys could not be enabled");
-                    }
+    // Constructor - initialize SQLite connection
+    public Database() {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             Statement statement = opened.createStatement()) {
+                // Check if foreign key is open
+            try (ResultSet rows = statement.executeQuery("PRAGMA foreign_keys")) {
+                if (!rows.next() || !rows.getBoolean(1)) {
+                    throw new SQLException("SQLite foreign keys could not be enabled");
                 }
             }
-        } catch (SQLException exception) {
-            throw new IllegalStateException("Could not initialize SQLite connection", exception);
+
+            // Check is Database has been initialized
+            statement.execute("BEGIN IMMEDIATE");
+            boolean initialized;
+            try (ResultSet rows = statement.executeQuery("""
+                    SELECT EXISTS (
+                        SELECT 1 FROM sqlite_schema WHERE type = 'view' AND name = 'visible_posts'
+                    )
+                    """)) {
+                initialized = rows.next() && rows.getBoolean(1);
+            }
+
+            if (!initialized) {
+                String schema = Files.readString(Path.of("database", "schema.sql"));
+                String begin = "BEGIN TRANSACTION;";
+                int start = schema.indexOf(begin);
+                int end = schema.lastIndexOf("COMMIT;");
+                if (start < 0 || end <= start + begin.length()) {
+                    throw new IOException("Expected database/schema.sql to be wrapped in a transaction");
+                }
+                statement.executeUpdate(schema.substring(start + begin.length(), end));
+            }
+            statement.execute("COMMIT");
+        } catch (IOException | SQLException exception) {
+            throw new IllegalStateException("Could not initialize local SQLite database at database/violetwall.db",
+                    exception);
         }
     }
-
 
     // Below are methods for the class
     public synchronized List<Post> findVisiblePosts(int categoryId) {
         String sql = VISIBLE_POSTS + "WHERE p.category_id = ?" + POST_ORDER;
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setInt(1, categoryId);
             try (ResultSet rows = statement.executeQuery()) {
                 List<Post> posts = new ArrayList<>();
+
                 while (rows.next()) {
                     posts.add(new Post(rows.getInt("post_id"), rows.getInt("author_id"),
                             rows.getString("title"), rows.getString("body"),
@@ -86,6 +112,7 @@ public class Database {
                             PostStatus.ACTIVE, rows.getString("public_author_name"),
                             List.of(), false, rows.getInt("like_count")));
                 }
+
                 return posts;
             }
         } catch (SQLException exception) {
@@ -104,9 +131,11 @@ public class Database {
                 ORDER BY cm.created_at, cm.id
                 """;
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setInt(1, userId);
             statement.setInt(2, postId);
+
             try (ResultSet rows = statement.executeQuery()) {
                 if (!rows.next()) {
                     return null;
@@ -147,7 +176,9 @@ public class Database {
                 WHERE (instr(lower(p.title), lower(?)) > 0 OR instr(lower(p.body), lower(?)) > 0)
                   AND (? IS NULL OR
                 """ + CATEGORY_ENUM_NAME + " = ?)" + POST_ORDER;
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setString(1, term);
             statement.setString(2, term);
             statement.setString(3, name);
@@ -182,12 +213,12 @@ public class Database {
                 WHERE u.id = ? AND
                 """ + CATEGORY_ENUM_NAME + " = ? RETURNING id";
 
-        try {
-            connection.setAutoCommit(false);
-            Post post;
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL)) {
+            connection = opened;
+            opened.setAutoCommit(false);
             try {
                 Integer postId;
-                try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                try (PreparedStatement statement = opened.prepareStatement(sql)) {
                     statement.setString(1, title);
                     statement.setString(2, content);
                     statement.setBoolean(3, anonymous);
@@ -199,28 +230,29 @@ public class Database {
                     }
                 }
 
-                post = postId == null ? null : findPostById(postId);
-                connection.commit();
+                Post post = postId == null ? null : findPostById(postId);
+                opened.commit();
+                return post;
             } catch (SQLException | RuntimeException | Error failure) {
                 try {
-                    connection.rollback();
-                    connection.setAutoCommit(true);
+                    opened.rollback();
                 } catch (SQLException cleanupFailure) {
                     failure.addSuppressed(cleanupFailure);
                 }
                 throw failure;
             }
-            connection.setAutoCommit(true);
-            return post;
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not insert post", exception);
+        } finally {
+            connection = null;
         }
     }
 
     public synchronized List<Post> findVisiblePostsByAuthor(int userId) {
         String sql = VISIBLE_POSTS + "WHERE p.author_id = ?" + POST_ORDER;
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setInt(1, userId);
             try (ResultSet rows = statement.executeQuery()) {
                 List<Post> posts = new ArrayList<>();
@@ -232,6 +264,7 @@ public class Database {
                             PostStatus.ACTIVE, rows.getString("public_author_name"),
                             List.of(), false, rows.getInt("like_count")));
                 }
+
                 return posts;
             }
         } catch (SQLException exception) {
@@ -241,12 +274,14 @@ public class Database {
 
     public synchronized Post findPostById(int postId) {
         String sql = "SELECT " + POST_COLUMNS + ", " + POST_STATUS + POST_FROM + "WHERE p.id = ?";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = connection == null ? DriverManager.getConnection(DATABASE_URL) : null;
+             PreparedStatement statement = (opened == null ? connection : opened).prepareStatement(sql)) {
             statement.setInt(1, postId);
             try (ResultSet rows = statement.executeQuery()) {
                 if (!rows.next()) {
                     return null;
                 }
+
                 return new Post(rows.getInt("post_id"), rows.getInt("author_id"),
                         rows.getString("title"), rows.getString("body"),
                         Category.valueOf(rows.getString("category_name")),
@@ -265,8 +300,10 @@ public class Database {
                 WHERE id = ? AND EXISTS (SELECT 1 FROM visible_posts WHERE id = posts.id)
                 """;
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setInt(1, postId);
+
             return statement.executeUpdate() > 0;
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not delete post", exception);
@@ -275,7 +312,8 @@ public class Database {
 
     public synchronized boolean hasLike(int userId, int postId) {
         String sql = "SELECT EXISTS (SELECT 1 FROM post_likes WHERE user_id = ? AND post_id = ?)";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setInt(1, userId);
             statement.setInt(2, postId);
             try (ResultSet rows = statement.executeQuery()) {
@@ -294,9 +332,11 @@ public class Database {
                 ON CONFLICT (post_id, user_id) DO NOTHING
                 """;
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setInt(1, postId);
             statement.setInt(2, userId);
+
             return statement.executeUpdate() > 0;
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not add like", exception);
@@ -306,9 +346,11 @@ public class Database {
     public synchronized boolean deleteLike(int userId, int postId) {
         String sql = "DELETE FROM post_likes WHERE user_id = ? AND post_id = ?";
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setInt(1, userId);
             statement.setInt(2, postId);
+
             return statement.executeUpdate() > 0;
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not remove like", exception);
@@ -318,10 +360,12 @@ public class Database {
     public synchronized int countLikes(int postId) {
         String sql = "SELECT COUNT(*) FROM post_likes WHERE post_id = ?";
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setInt(1, postId);
             try (ResultSet rows = statement.executeQuery()) {
                 rows.next();
+
                 return rows.getInt(1);
             }
         } catch (SQLException exception) {
@@ -341,11 +385,11 @@ public class Database {
                 RETURNING id
                 """;
 
-        try {
-            connection.setAutoCommit(false);
-            Comment comment;
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL)) {
+            opened.setAutoCommit(false);
             try {
-                try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                Comment comment;
+                try (PreparedStatement statement = opened.prepareStatement(sql)) {
                     statement.setString(1, content);
                     statement.setBoolean(2, anonymous);
                     statement.setInt(3, postId);
@@ -354,24 +398,23 @@ public class Database {
                         comment = rows.next() ? new Comment(rows.getInt(1), postId, authorId, content, anonymous) : null;
                     }
                 }
-                connection.commit();
+                opened.commit();
+
+                return comment;
             } catch (SQLException | RuntimeException | Error failure) {
                 try {
-                    connection.rollback();
-                    connection.setAutoCommit(true);
+                    opened.rollback();
                 } catch (SQLException cleanupFailure) {
                     failure.addSuppressed(cleanupFailure);
                 }
                 throw failure;
             }
-            connection.setAutoCommit(true);
-            return comment;
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not insert comment", exception);
         }
     }
 
-    /** Returns the new report ID, or 0 if the report could not be submitted. */
+    // Returns the new report ID, or 0 if the report could not be submitted
     public synchronized int insertPendingReport(int postId, int reporterId, String reason) {
         if (reason == null || reason.isBlank()) {
             return 0;
@@ -385,7 +428,8 @@ public class Database {
                 RETURNING id
                 """;
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setString(1, reason);
             statement.setInt(2, postId);
             statement.setInt(3, reporterId);
@@ -397,7 +441,7 @@ public class Database {
         }
     }
 
-    /** Lists pending reports. Use findReportWithPost to load the associated post. */
+    // Lists pending reports. Use findReportWithPost to load the associated post
     public synchronized List<Report> findPendingReports() {
         String sql = """
                 SELECT id, post_id, reporter_id, reason
@@ -406,13 +450,15 @@ public class Database {
                 ORDER BY created_at, id
                 """;
 
-        try (PreparedStatement statement = connection.prepareStatement(sql);
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql);
              ResultSet rows = statement.executeQuery()) {
             List<Report> reports = new ArrayList<>();
             while (rows.next()) {
                 reports.add(new Report(rows.getInt("id"), rows.getInt("post_id"), rows.getInt("reporter_id"),
                         rows.getString("reason"), ReportStatus.PENDING, null));
             }
+
             return reports;
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not list pending reports", exception);
@@ -422,7 +468,9 @@ public class Database {
     public synchronized Report findReportWithPost(int reportId) {
         String sql = "SELECT post_id, reporter_id, reason, decision FROM reports WHERE id = ?";
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
+            connection = opened;
             statement.setInt(1, reportId);
             try (ResultSet rows = statement.executeQuery()) {
                 if (!rows.next()) {
@@ -431,11 +479,14 @@ public class Database {
                 int postId = rows.getInt("post_id");
                 ReportStatus status = rows.getString("decision") == null
                         ? ReportStatus.PENDING : ReportStatus.PROCESSED;
+
                 return new Report(reportId, postId, rows.getInt("reporter_id"), rows.getString("reason"),
                         status, findPostById(postId));
             }
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not find report", exception);
+        } finally {
+            connection = null;
         }
     }
 
@@ -444,11 +495,13 @@ public class Database {
             return false;
         }
 
-        try (PreparedStatement statement = connection.prepareStatement(REVIEW_REPORT)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(REVIEW_REPORT)) {
             statement.setString(1, "dismiss");
             statement.setInt(2, reviewerId);
             statement.setInt(3, reportId);
             statement.setInt(4, reviewerId);
+
             return statement.executeUpdate() > 0;
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not process report", exception);
@@ -460,13 +513,15 @@ public class Database {
             return false;
         }
 
-        // The remove decision also hides the post through the visible_posts view.
-        try (PreparedStatement statement = connection.prepareStatement(REVIEW_REPORT + " AND post_id = ?")) {
+        // The remove decision also hides the post through the visible_posts view
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(REVIEW_REPORT + " AND post_id = ?")) {
             statement.setString(1, "remove");
             statement.setInt(2, reviewerId);
             statement.setInt(3, reportId);
             statement.setInt(4, reviewerId);
             statement.setInt(5, postId);
+
             return statement.executeUpdate() > 0;
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not remove reported post", exception);
@@ -479,7 +534,8 @@ public class Database {
         }
 
         String sql = "SELECT NOT EXISTS (SELECT 1 FROM users WHERE username = ?)";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setString(1, username);
             try (ResultSet rows = statement.executeQuery()) {
                 return rows.next() && rows.getBoolean(1);
@@ -506,10 +562,12 @@ public class Database {
                 ON CONFLICT (username) DO NOTHING
                 """;
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setString(1, username);
             statement.setString(2, passwordHash);
             statement.setString(3, storedRole);
+
             return statement.executeUpdate() > 0;
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not insert account", exception);
@@ -518,8 +576,9 @@ public class Database {
 
     public synchronized User findAccountByUsername(String username) {
         String sql = "SELECT id, username, password_hash, role FROM users WHERE username = ?";
-        
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+
+        try (Connection opened = DriverManager.getConnection(DATABASE_URL);
+             PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setString(1, username);
             try (ResultSet rows = statement.executeQuery()) {
                 if (!rows.next()) {
@@ -530,6 +589,7 @@ public class Database {
                     case "admin" -> Role.ADMINISTRATOR;
                     default -> throw new SQLException("Unknown account role");
                 };
+
                 return new User(rows.getInt("id"), rows.getString("username"),
                         rows.getString("password_hash"), role);
             }

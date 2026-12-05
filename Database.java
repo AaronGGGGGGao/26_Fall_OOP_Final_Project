@@ -1,87 +1,540 @@
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
-
+import java.util.Objects;
 
 public class Database {
-    private Connection connection;
+    private static final String CATEGORY_ENUM_NAME = """
+            CASE c.name
+                WHEN 'Academics' THEN 'ACADEMICS'
+                WHEN 'Campus Life' THEN 'CAMPUS_LIFE'
+                WHEN 'Career & Opportunities' THEN 'CAREER_OPPORTUNITIES'
+                WHEN 'General Discussion' THEN 'GENERAL_DISCUSSION'
+            END
+            """;
+    private static final String POST_COLUMNS =
+            "p.id AS post_id, p.author_id, p.title, p.body, " + CATEGORY_ENUM_NAME + " AS category_name, " + """
+            p.is_anonymous, p.comments_enabled,
+            CASE WHEN p.is_anonymous = 0 THEN u.username END AS public_author_name,
+            (SELECT COUNT(*) FROM post_likes WHERE post_id = p.id) AS like_count
+            """;
+    private static final String POST_STATUS = """
+            CASE
+                WHEN EXISTS (SELECT 1 FROM reports WHERE post_id = p.id AND decision = 'remove')
+                    THEN 'REMOVED'
+                WHEN p.author_deleted_at IS NOT NULL THEN 'DELETED'
+                ELSE 'ACTIVE'
+            END AS post_status
+            """;
+    private static final String POST_FROM = """
+            FROM posts AS p
+            JOIN categories AS c ON c.id = p.category_id
+            JOIN users AS u ON u.id = p.author_id
+            """;
+    private static final String VISIBLE_POST_FROM =
+            POST_FROM + "JOIN visible_posts AS v ON v.id = p.id\n";
+    private static final String VISIBLE_POSTS = "SELECT " + POST_COLUMNS + VISIBLE_POST_FROM;
+    private static final String POST_ORDER = " ORDER BY p.created_at DESC, p.id DESC";
 
-    public List<Post> findVisiblePosts(int CategoryId){
+    private static final String REVIEW_REPORT = """
+            UPDATE reports
+            SET decision = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND decision IS NULL
+              AND EXISTS (SELECT 1 FROM users WHERE id = ? AND role = 'admin')
+            """;
 
+    private final Connection connection;
+
+    /** Constructor - takes an initialized SQLite connection in auto-commit mode. */
+    public Database(Connection connection) {
+        this.connection = Objects.requireNonNull(connection, "connection");
+        try {
+            if (!connection.getAutoCommit()) {
+                throw new IllegalArgumentException("Database requires an auto-commit connection");
+            }
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA foreign_keys = ON");
+                try (ResultSet rows = statement.executeQuery("PRAGMA foreign_keys")) {
+                    if (!rows.next() || !rows.getBoolean(1)) {
+                        throw new SQLException("SQLite foreign keys could not be enabled");
+                    }
+                }
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not initialize SQLite connection", exception);
+        }
     }
 
-    public Post findPostDetails(int postId, int userId){
 
+    // Below are methods for the class
+    public synchronized List<Post> findVisiblePosts(int categoryId) {
+        String sql = VISIBLE_POSTS + "WHERE p.category_id = ?" + POST_ORDER;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, categoryId);
+            try (ResultSet rows = statement.executeQuery()) {
+                List<Post> posts = new ArrayList<>();
+                while (rows.next()) {
+                    posts.add(new Post(rows.getInt("post_id"), rows.getInt("author_id"),
+                            rows.getString("title"), rows.getString("body"),
+                            Category.valueOf(rows.getString("category_name")),
+                            rows.getBoolean("is_anonymous"), rows.getBoolean("comments_enabled"),
+                            PostStatus.ACTIVE, rows.getString("public_author_name"),
+                            List.of(), false, rows.getInt("like_count")));
+                }
+                return posts;
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not find visible posts", exception);
+        }
     }
 
-    public List<Post> findMatchingVisiblePosts(String keyword, Category category){
+    public synchronized Post findPostDetails(int postId, int userId) {
+        String sql = "SELECT " + POST_COLUMNS + """
+                , EXISTS (SELECT 1 FROM post_likes WHERE post_id = p.id AND user_id = ?) AS liked,
+                cm.id AS comment_id, cm.author_id AS commenter_id,
+                cm.body AS comment_body, cm.is_anonymous AS comment_anonymous
+                """ + VISIBLE_POST_FROM + """
+                LEFT JOIN comments AS cm ON cm.post_id = p.id
+                WHERE p.id = ?
+                ORDER BY cm.created_at, cm.id
+                """;
 
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, userId);
+            statement.setInt(2, postId);
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) {
+                    return null;
+                }
+
+                int authorId = rows.getInt("author_id");
+                String title = rows.getString("title");
+                String content = rows.getString("body");
+                Category category = Category.valueOf(rows.getString("category_name"));
+                boolean anonymous = rows.getBoolean("is_anonymous");
+                boolean commentsEnabled = rows.getBoolean("comments_enabled");
+                String publicAuthorName = rows.getString("public_author_name");
+                boolean liked = rows.getBoolean("liked");
+                int likeCount = rows.getInt("like_count");
+
+                List<Comment> comments = new ArrayList<>();
+                do {
+                    int commentId = rows.getInt("comment_id");
+                    if (!rows.wasNull()) {
+                        comments.add(new Comment(commentId, postId, rows.getInt("commenter_id"),
+                                rows.getString("comment_body"), rows.getBoolean("comment_anonymous")));
+                    }
+                } while (rows.next());
+
+                return new Post(postId, authorId, title, content, category, anonymous, commentsEnabled,
+                        PostStatus.ACTIVE, publicAuthorName, comments, liked, likeCount);
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not load post details", exception);
+        }
     }
 
-    public Post insertPost(String title, String content, Category category, 
-                            boolean anonymous, boolean commentsEnabled,
-                            int authorId)
-    {
+    /** A blank keyword and a null category each leave that search filter unset. */
+    public synchronized List<Post> findMatchingVisiblePosts(String keyword, Category category) {
+        String term = keyword == null ? "" : keyword.strip();
+        String name = category == null ? null : category.name();
+        String sql = VISIBLE_POSTS + """
+                WHERE (instr(lower(p.title), lower(?)) > 0 OR instr(lower(p.body), lower(?)) > 0)
+                  AND (? IS NULL OR
+                """ + CATEGORY_ENUM_NAME + " = ?)" + POST_ORDER;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, term);
+            statement.setString(2, term);
+            statement.setString(3, name);
+            statement.setString(4, name);
+            try (ResultSet rows = statement.executeQuery()) {
+                List<Post> posts = new ArrayList<>();
+                while (rows.next()) {
+                    posts.add(new Post(rows.getInt("post_id"), rows.getInt("author_id"),
+                            rows.getString("title"), rows.getString("body"),
+                            Category.valueOf(rows.getString("category_name")),
+                            rows.getBoolean("is_anonymous"), rows.getBoolean("comments_enabled"),
+                            PostStatus.ACTIVE, rows.getString("public_author_name"),
+                            List.of(), false, rows.getInt("like_count")));
+                }
+                return posts;
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not search visible posts", exception);
+        }
+    }
+
+    public synchronized Post insertPost(String title, String content, Category category,
+                                        boolean anonymous, boolean commentsEnabled, int authorId) {
+        if (title == null || title.isBlank() || content == null || content.isBlank() || category == null) {
+            return null;
+        }
+
+        String sql = """
+                INSERT INTO posts (title, body, category_id, is_anonymous, comments_enabled, author_id)
+                SELECT ?, ?, c.id, ?, ?, u.id
+                FROM categories AS c CROSS JOIN users AS u
+                WHERE u.id = ? AND
+                """ + CATEGORY_ENUM_NAME + " = ? RETURNING id";
+
+        try {
+            connection.setAutoCommit(false);
+            Post post;
+            try {
+                Integer postId;
+                try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                    statement.setString(1, title);
+                    statement.setString(2, content);
+                    statement.setBoolean(3, anonymous);
+                    statement.setBoolean(4, commentsEnabled);
+                    statement.setInt(5, authorId);
+                    statement.setString(6, category.name());
+                    try (ResultSet rows = statement.executeQuery()) {
+                        postId = rows.next() ? rows.getInt(1) : null;
+                    }
+                }
+
+                post = postId == null ? null : findPostById(postId);
+                connection.commit();
+            } catch (SQLException | RuntimeException | Error failure) {
+                try {
+                    connection.rollback();
+                    connection.setAutoCommit(true);
+                } catch (SQLException cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+                throw failure;
+            }
+            connection.setAutoCommit(true);
+            return post;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not insert post", exception);
+        }
+    }
+
+    public synchronized List<Post> findVisiblePostsByAuthor(int userId) {
+        String sql = VISIBLE_POSTS + "WHERE p.author_id = ?" + POST_ORDER;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, userId);
+            try (ResultSet rows = statement.executeQuery()) {
+                List<Post> posts = new ArrayList<>();
+                while (rows.next()) {
+                    posts.add(new Post(rows.getInt("post_id"), rows.getInt("author_id"),
+                            rows.getString("title"), rows.getString("body"),
+                            Category.valueOf(rows.getString("category_name")),
+                            rows.getBoolean("is_anonymous"), rows.getBoolean("comments_enabled"),
+                            PostStatus.ACTIVE, rows.getString("public_author_name"),
+                            List.of(), false, rows.getInt("like_count")));
+                }
+                return posts;
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not find posts by author", exception);
+        }
+    }
+
+    public synchronized Post findPostById(int postId) {
+        String sql = "SELECT " + POST_COLUMNS + ", " + POST_STATUS + POST_FROM + "WHERE p.id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, postId);
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) {
+                    return null;
+                }
+                return new Post(rows.getInt("post_id"), rows.getInt("author_id"),
+                        rows.getString("title"), rows.getString("body"),
+                        Category.valueOf(rows.getString("category_name")),
+                        rows.getBoolean("is_anonymous"), rows.getBoolean("comments_enabled"),
+                        PostStatus.valueOf(rows.getString("post_status")),
+                        rows.getString("public_author_name"), List.of(), false, rows.getInt("like_count"));
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not find post", exception);
+        }
+    }
+
+    public synchronized boolean markPostDeleted(int postId) {
+        String sql = """
+                UPDATE posts SET author_deleted_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND EXISTS (SELECT 1 FROM visible_posts WHERE id = posts.id)
+                """;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, postId);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not delete post", exception);
+        }
+    }
+
+    public synchronized boolean hasLike(int userId, int postId) {
+        String sql = "SELECT EXISTS (SELECT 1 FROM post_likes WHERE user_id = ? AND post_id = ?)";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, userId);
+            statement.setInt(2, postId);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next() && rows.getBoolean(1);
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not check like", exception);
+        }
+    }
+
+    public synchronized boolean insertLike(int userId, int postId) {
+        String sql = """
+                INSERT INTO post_likes (post_id, user_id)
+                SELECT v.id, u.id FROM visible_posts AS v CROSS JOIN users AS u
+                WHERE v.id = ? AND u.id = ?
+                ON CONFLICT (post_id, user_id) DO NOTHING
+                """;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, postId);
+            statement.setInt(2, userId);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not add like", exception);
+        }
+    }
+
+    public synchronized boolean deleteLike(int userId, int postId) {
+        String sql = "DELETE FROM post_likes WHERE user_id = ? AND post_id = ?";
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, userId);
+            statement.setInt(2, postId);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not remove like", exception);
+        }
+    }
+
+    public synchronized int countLikes(int postId) {
+        String sql = "SELECT COUNT(*) FROM post_likes WHERE post_id = ?";
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, postId);
+            try (ResultSet rows = statement.executeQuery()) {
+                rows.next();
+                return rows.getInt(1);
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not count likes", exception);
+        }
+    }
+
+    public synchronized Comment insertComment(int postId, int authorId, String content, boolean anonymous) {
+        if (content == null || content.isBlank()) {
+            return null;
+        }
+
+        String sql = """
+                INSERT INTO comments (post_id, author_id, body, is_anonymous)
+                SELECT v.id, u.id, ?, ? FROM visible_posts AS v CROSS JOIN users AS u
+                WHERE v.id = ? AND v.comments_enabled = 1 AND u.id = ?
+                RETURNING id
+                """;
+
+        try {
+            connection.setAutoCommit(false);
+            Comment comment;
+            try {
+                try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                    statement.setString(1, content);
+                    statement.setBoolean(2, anonymous);
+                    statement.setInt(3, postId);
+                    statement.setInt(4, authorId);
+                    try (ResultSet rows = statement.executeQuery()) {
+                        comment = rows.next() ? new Comment(rows.getInt(1), postId, authorId, content, anonymous) : null;
+                    }
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException | Error failure) {
+                try {
+                    connection.rollback();
+                    connection.setAutoCommit(true);
+                } catch (SQLException cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+                throw failure;
+            }
+            connection.setAutoCommit(true);
+            return comment;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not insert comment", exception);
+        }
+    }
+
+    /** Returns the new report ID, or 0 if the report could not be submitted. */
+    public synchronized int insertPendingReport(int postId, int reporterId, String reason) {
+        if (reason == null || reason.isBlank()) {
+            return 0;
+        }
+
+        String sql = """
+                INSERT INTO reports (post_id, reporter_id, reason)
+                SELECT v.id, u.id, ? FROM visible_posts AS v CROSS JOIN users AS u
+                WHERE v.id = ? AND u.id = ?
+                ON CONFLICT (post_id, reporter_id) DO NOTHING
+                RETURNING id
+                """;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, reason);
+            statement.setInt(2, postId);
+            statement.setInt(3, reporterId);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next() ? rows.getInt(1) : 0;
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not submit report", exception);
+        }
+    }
+
+    /** Lists pending reports. Use findReportWithPost to load the associated post. */
+    public synchronized List<Report> findPendingReports() {
+        String sql = """
+                SELECT id, post_id, reporter_id, reason
+                FROM reports
+                WHERE decision IS NULL
+                ORDER BY created_at, id
+                """;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet rows = statement.executeQuery()) {
+            List<Report> reports = new ArrayList<>();
+            while (rows.next()) {
+                reports.add(new Report(rows.getInt("id"), rows.getInt("post_id"), rows.getInt("reporter_id"),
+                        rows.getString("reason"), ReportStatus.PENDING, null));
+            }
+            return reports;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not list pending reports", exception);
+        }
+    }
+
+    public synchronized Report findReportWithPost(int reportId) {
+        String sql = "SELECT post_id, reporter_id, reason, decision FROM reports WHERE id = ?";
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, reportId);
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) {
+                    return null;
+                }
+                int postId = rows.getInt("post_id");
+                ReportStatus status = rows.getString("decision") == null
+                        ? ReportStatus.PENDING : ReportStatus.PROCESSED;
+                return new Report(reportId, postId, rows.getInt("reporter_id"), rows.getString("reason"),
+                        status, findPostById(postId));
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not find report", exception);
+        }
+    }
+
+    public synchronized boolean markReportProcessed(int reportId, int reviewerId) {
+        if (reviewerId <= 0) {
+            return false;
+        }
+
+        try (PreparedStatement statement = connection.prepareStatement(REVIEW_REPORT)) {
+            statement.setString(1, "dismiss");
+            statement.setInt(2, reviewerId);
+            statement.setInt(3, reportId);
+            statement.setInt(4, reviewerId);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not process report", exception);
+        }
+    }
+
+    public synchronized boolean removePostAndProcessReport(int postId, int reportId, int reviewerId) {
+        if (reviewerId <= 0) {
+            return false;
+        }
+
+        // The remove decision also hides the post through the visible_posts view.
+        try (PreparedStatement statement = connection.prepareStatement(REVIEW_REPORT + " AND post_id = ?")) {
+            statement.setString(1, "remove");
+            statement.setInt(2, reviewerId);
+            statement.setInt(3, reportId);
+            statement.setInt(4, reviewerId);
+            statement.setInt(5, postId);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not remove reported post", exception);
+        }
+    }
+
+    public synchronized boolean isUsernameAvailable(String username) {
+        if (username == null || username.isBlank() || !username.equals(username.strip())) {
+            return false;
+        }
+
+        String sql = "SELECT NOT EXISTS (SELECT 1 FROM users WHERE username = ?)";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, username);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next() && rows.getBoolean(1);
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not check username availability", exception);
+        }
+    }
+
+    public synchronized boolean insertAccount(String username, String passwordHash, Role role) {
+        if (username == null || username.isBlank() || !username.equals(username.strip())
+                || passwordHash == null || passwordHash.isEmpty() || role == null) {
+            return false;
+        }
+
+        String storedRole = switch (role) {
+            case STUDENT -> "student";
+            case ADMINISTRATOR -> "admin";
+            default -> throw new IllegalArgumentException("Unknown account role: " + role.name());
+        };
+
+        String sql = """
+                INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)
+                ON CONFLICT (username) DO NOTHING
+                """;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, username);
+            statement.setString(2, passwordHash);
+            statement.setString(3, storedRole);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not insert account", exception);
+        }
+    }
+
+    public synchronized User findAccountByUsername(String username) {
+        String sql = "SELECT id, username, password_hash, role FROM users WHERE username = ?";
         
-    }
-
-    public List<Post> findVisiblePostsByAuthor(int userId){
-
-    }
-
-    public boolean markPostDeleted(int postId){
-
-    }
-
-
-    public boolean hasLike(int userId, int postId){
-
-    }
-
-    public boolean insertLike(int userId, int postId){
-
-    }
-
-    public boolean deleteLike(int userId, int postId){
-
-    }
-
-    public int countLikes(int postId){
-
-    }
-
-    public Comment insertComment(int postId, int authorId, String content, boolean anonymous){
-
-    }
-
-    public int insertPendingReport(int postId, int reporterId, String reason){
-
-    }
-
-    public List<Report> findPendingReports(){
-
-    }
-
-    public Report findReportWithPost(int reportId){
-
-    } 
-
-    boolean markReportProcessed(int reportId){
-
-    }
-
-    public boolean removePostAndProcessReport(int postId, int reportId){
-
-    }
-
-    public boolean isUsernameAvailable(String username){
-
-    }
-
-    public boolean insertAccount(String username, String passwordHash, Role role){
-
-    }
-
-    public User findAccountByUsername(String username){
-
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, username);
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) {
+                    return null;
+                }
+                Role role = switch (rows.getString("role")) {
+                    case "student" -> Role.STUDENT;
+                    case "admin" -> Role.ADMINISTRATOR;
+                    default -> throw new SQLException("Unknown account role");
+                };
+                return new User(rows.getInt("id"), rows.getString("username"),
+                        rows.getString("password_hash"), role);
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not find account", exception);
+        }
     }
 }

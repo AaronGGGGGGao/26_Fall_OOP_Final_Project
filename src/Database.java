@@ -1,3 +1,4 @@
+package src;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,6 +10,13 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+
+import Category;
+import Comment;
+import Post;
+import Report;
+import Role;
+import User;
 
 public class Database {
     private static final String DATABASE_URL = "jdbc:sqlite:database/violetwall.db?foreign_keys=on";

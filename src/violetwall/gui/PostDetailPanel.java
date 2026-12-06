@@ -204,7 +204,8 @@ public class PostDetailPanel extends JPanel {
         if (me != null && me.getUserId() == c.getAuthorId()) {
             return "You";
         }
-        return "Student #" + c.getAuthorId();
+        String name = c.getPublicAuthorName();
+        return (name == null || name.isBlank()) ? "Student #" + c.getAuthorId() : name;
     }
 
     private void showReportConfirmation() {

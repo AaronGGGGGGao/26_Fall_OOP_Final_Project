@@ -37,7 +37,7 @@ public class LoginPanel extends JPanel {
         enterCredentials(usernameField.getText(), new String(passwordField.getPassword()));
         User user = dataManager.login(username, password);
         if (user == null) {
-            errorLabel.setText("Invalid username or password.");
+            showError("Invalid username or password.");
             passwordField.setText("");
             return;
         }
@@ -52,6 +52,11 @@ public class LoginPanel extends JPanel {
         errorLabel.setText(" ");
         username = null;
         password = null;
+    }
+
+    /** Shows the message in the red error line under the form. */
+    private void showError(String message) {
+        errorLabel.setText(message);
     }
 
     private void buildUi() {

@@ -34,7 +34,7 @@ public class RegisterPanel extends JPanel {
 
         // Only a UI-level check; real validation happens in DataManager.
         if (!password.equals(confirm)) {
-            errorLabel.setText("Passwords do not match.");
+            showError("Passwords do not match.");
             return;
         }
         if (dataManager.registerStudent(username, password)) {
@@ -42,7 +42,7 @@ public class RegisterPanel extends JPanel {
             clear();
             mainGUI.showPanel(mainGUI.getLoginPanel());
         } else {
-            errorLabel.setText("Username is taken or the password is invalid.");
+            showError("Username is taken or the password is invalid.");
         }
     }
 
@@ -53,6 +53,11 @@ public class RegisterPanel extends JPanel {
         errorLabel.setText(" ");
         username = null;
         password = null;
+    }
+
+    /** Shows the message in the red error line under the form. */
+    private void showError(String message) {
+        errorLabel.setText(message);
     }
 
     private void buildUi() {

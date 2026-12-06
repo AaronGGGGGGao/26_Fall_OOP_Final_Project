@@ -22,7 +22,7 @@ public class SearchPanel extends JPanel {
     public SearchPanel(MainGUI mainGUI, DataManager dataManager) {
         this.mainGUI = mainGUI;
         this.dataManager = dataManager;
-        this.results = new PostListView(mainGUI::showPost);
+        this.results = new PostListView(this.mainGUI::showPost);
         buildUi();
     }
 

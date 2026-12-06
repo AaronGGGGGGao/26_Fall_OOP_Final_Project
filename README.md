@@ -23,6 +23,17 @@ java -cp "out:lib/sqlite-jdbc.jar" violetwall.gui.Main
 
 The first launch creates `database/violetwall.db`. Use Register to create a student account.
 
+### Administrator accounts
+
+Registration only creates students. On launch, the app creates these administrator accounts if they don't exist yet:
+
+| Username | Password |
+|---|---|
+| `admin1` | `654321` |
+| `admin2` | `132435` |
+
+Log in with either one to open the Pending Reports screen. The list lives in `DEFAULT_ADMINS` in `DataManager`. To make another account an administrator, run `sqlite3 database/violetwall.db "UPDATE users SET role='admin' WHERE username='NAME';"`.
+
 ## What the GUI expects from DataManager
 
 Every public method in the class diagram is used with exactly that signature, plus a few agreements:

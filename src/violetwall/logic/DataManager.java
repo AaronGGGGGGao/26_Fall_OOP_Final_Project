@@ -57,11 +57,20 @@ public class DataManager {
     private static final int HASH_BITS = 256;
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    // Built-in administrators as {username, password}, created on launch if
+    // missing. Register Account only creates Students, so without these
+    // nobody could log in to review reports. Credentials are in the README.
+    private static final String[][] DEFAULT_ADMINS = {
+            {"admin1", "654321"},
+            {"admin2", "132435"},
+    };
+
     private final Database database;
     private User currentUser;
 
     public DataManager(Database database) {
         this.database = Objects.requireNonNull(database, "database");
+        ensureDefaultAdministrators();
     }
 
     /** The logged-in account, or {@code null} when nobody is logged in. */
@@ -332,6 +341,28 @@ public class DataManager {
     /** 13 Logout: ends the session. Stored forum data is unchanged. */
     public void logout() {
         clearCurrentUser();
+    }
+
+    /**
+     * Creates each built-in administrator account that does not exist yet.
+     * A fresh database therefore always has them, and an existing database
+     * gets them on its next launch. An existing account is left as it is:
+     * its password is not reset, and a student account that already uses
+     * the name is never promoted.
+     */
+    private void ensureDefaultAdministrators() {
+        for (String[] admin : DEFAULT_ADMINS) {
+            String username = admin[0];
+            if (!database.isUsernameAvailable(username)) {
+                User existing = database.findAccountByUsername(username);
+                if (existing == null || !existing.isAdministrator()) {
+                    System.err.println("Could not create administrator \"" + username
+                            + "\": the username is already taken by a student account.");
+                }
+                continue;
+            }
+            database.insertAccount(username, validateAndHash(admin[1]), Role.ADMINISTRATOR);
+        }
     }
 
     /** Returns the salted hash to store, or {@code null} if the password is not acceptable. */

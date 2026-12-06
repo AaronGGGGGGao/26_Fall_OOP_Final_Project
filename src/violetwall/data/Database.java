@@ -21,8 +21,10 @@ import violetwall.model.Role;
 import violetwall.model.User;
 
 public class Database {
+    // Database connection url
     private static final String DATABASE_URL = "jdbc:sqlite:database/violetwall.db?foreign_keys=on";
 
+    // Define commonly-used queries as static attributes
     private static final String CATEGORY_ENUM_NAME = """
             CASE c.name
                 WHEN 'Academics' THEN 'ACADEMICS'
@@ -179,9 +181,11 @@ public class Database {
 
                 Post post = new Post(postId, authorId, title, content, category, anonymous, commentsEnabled,
                         PostStatus.ACTIVE, publicAuthorName);
+
                 post.setComments(comments);
                 post.setLiked(liked);
                 post.setLikeCount(likeCount);
+
                 return post;
             }
         } catch (SQLException exception) {
@@ -189,7 +193,7 @@ public class Database {
         }
     }
 
-    /** A blank keyword and a null category each leave that search filter unset. */
+    // A blank keyword and a null category each leave that search filter unset
     public synchronized List<Post> findMatchingVisiblePosts(String keyword, Category category) {
         String term = keyword == null ? "" : keyword.strip();
         String name = category == null ? null : category.name();
@@ -206,6 +210,7 @@ public class Database {
             statement.setString(4, name);
             try (ResultSet rows = statement.executeQuery()) {
                 List<Post> posts = new ArrayList<>();
+
                 while (rows.next()) {
                     Post post = new Post(rows.getInt("post_id"), rows.getInt("author_id"),
                             rows.getString("title"), rows.getString("body"),
@@ -215,6 +220,7 @@ public class Database {
                     post.setLikeCount(rows.getInt("like_count"));
                     posts.add(post);
                 }
+
                 return posts;
             }
         } catch (SQLException exception) {
@@ -254,6 +260,7 @@ public class Database {
 
                 Post post = postId == null ? null : findPostById(postId);
                 opened.commit();
+
                 return post;
             } catch (SQLException | RuntimeException | Error failure) {
                 try {
@@ -312,6 +319,7 @@ public class Database {
                         PostStatus.valueOf(rows.getString("post_status")),
                         rows.getString("public_author_name"));
                 post.setLikeCount(rows.getInt("like_count"));
+
                 return post;
             }
         } catch (SQLException exception) {
@@ -341,6 +349,7 @@ public class Database {
              PreparedStatement statement = opened.prepareStatement(sql)) {
             statement.setInt(1, userId);
             statement.setInt(2, postId);
+            
             try (ResultSet rows = statement.executeQuery()) {
                 return rows.next() && rows.getBoolean(1);
             }

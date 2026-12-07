@@ -21,7 +21,6 @@ public class PostDetailPanel extends JPanel {
     private String commentContent;
     private boolean commentAnonymous;
     private String reason;
-    private boolean liked;
 
     private final JLabel titleLabel = UiKit.title("");
     private final JLabel metaLabel = UiKit.muted("");
@@ -72,8 +71,11 @@ public class PostDetailPanel extends JPanel {
             showError("Cannot update like");
             return;
         }
-        liked = !liked;
-        updateLikeButton(liked, count);
+        // toggleLike returns only the new count; the new liked state is the
+        // opposite of the old one. Keep both on the Post object.
+        post.setLiked(!post.isLiked());
+        post.setLikeCount(count);
+        updateLikeButton(post.isLiked(), count);
     }
 
     public void enterComment(String content) {
@@ -124,7 +126,6 @@ public class PostDetailPanel extends JPanel {
         post = null;
         commentContent = null;
         reason = null;
-        liked = false;
         titleLabel.setText("");
         metaLabel.setText("");
         contentArea.setText("");
@@ -142,8 +143,7 @@ public class PostDetailPanel extends JPanel {
         contentArea.setText(post.getContent());
         contentArea.setCaretPosition(0);
 
-        liked = post.isLiked();
-        updateLikeButton(liked, post.getLikeCount());
+        updateLikeButton(post.isLiked(), post.getLikeCount());
 
         User me = dataManager.getCurrentUser();
         deleteButton.setVisible(me != null && me.getUserId() == post.getAuthorId());

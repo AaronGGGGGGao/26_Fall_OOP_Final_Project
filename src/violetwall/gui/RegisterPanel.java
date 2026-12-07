@@ -35,21 +35,21 @@ public class RegisterPanel extends JPanel {
         // UI-level checks so the user sees which rule failed; DataManager
         // still validates everything again.
         if (password.length() < DataManager.MIN_PASSWORD_LENGTH) {
-            errorLabel.setText("Password must be at least "
+            showError("Password must be at least "
                     + DataManager.MIN_PASSWORD_LENGTH + " characters.");
             return;
         }
         if (password.length() > DataManager.MAX_PASSWORD_LENGTH) {
-            errorLabel.setText("Password must be at most "
+            showError("Password must be at most "
                     + DataManager.MAX_PASSWORD_LENGTH + " characters.");
             return;
         }
         if (password.isBlank()) {
-            errorLabel.setText("Password cannot be only spaces.");
+            showError("Password cannot be only spaces.");
             return;
         }
         if (!password.equals(confirm)) {
-            errorLabel.setText("Passwords do not match.");
+            showError("Passwords do not match.");
             return;
         }
         if (dataManager.registerStudent(username, password)) {
@@ -57,7 +57,7 @@ public class RegisterPanel extends JPanel {
             clear();
             mainGUI.showPanel(mainGUI.getLoginPanel());
         } else {
-            errorLabel.setText("Username is taken or invalid.");
+            showError("Username is taken or invalid.");
         }
     }
 
@@ -68,6 +68,11 @@ public class RegisterPanel extends JPanel {
         errorLabel.setText(" ");
         username = null;
         password = null;
+    }
+
+    /** Shows the message in the red error line under the form. */
+    private void showError(String message) {
+        errorLabel.setText(message);
     }
 
     private void buildUi() {

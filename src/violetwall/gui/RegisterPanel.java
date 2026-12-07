@@ -32,7 +32,22 @@ public class RegisterPanel extends JPanel {
         String confirm = new String(confirmField.getPassword());
         enterCredentials(usernameField.getText(), new String(passwordField.getPassword()));
 
-        // Only a UI-level check; real validation happens in DataManager.
+        // UI-level checks so the user sees which rule failed; DataManager
+        // still validates everything again.
+        if (password.length() < DataManager.MIN_PASSWORD_LENGTH) {
+            errorLabel.setText("Password must be at least "
+                    + DataManager.MIN_PASSWORD_LENGTH + " characters.");
+            return;
+        }
+        if (password.length() > DataManager.MAX_PASSWORD_LENGTH) {
+            errorLabel.setText("Password must be at most "
+                    + DataManager.MAX_PASSWORD_LENGTH + " characters.");
+            return;
+        }
+        if (password.isBlank()) {
+            errorLabel.setText("Password cannot be only spaces.");
+            return;
+        }
         if (!password.equals(confirm)) {
             errorLabel.setText("Passwords do not match.");
             return;
@@ -42,7 +57,7 @@ public class RegisterPanel extends JPanel {
             clear();
             mainGUI.showPanel(mainGUI.getLoginPanel());
         } else {
-            errorLabel.setText("Username is taken or the password is invalid.");
+            errorLabel.setText("Username is taken or invalid.");
         }
     }
 
@@ -84,11 +99,13 @@ public class RegisterPanel extends JPanel {
         c.gridy = 2; form.add(usernameField, c);
         c.gridy = 3; form.add(new JLabel("Password"), c);
         c.gridy = 4; form.add(passwordField, c);
-        c.gridy = 5; form.add(new JLabel("Confirm password"), c);
-        c.gridy = 6; form.add(confirmField, c);
-        c.gridy = 7; form.add(errorLabel, c);
-        c.gridy = 8; form.add(registerButton, c);
-        c.gridy = 9; form.add(backButton, c);
+        c.gridy = 5; form.add(UiKit.muted("At least " + DataManager.MIN_PASSWORD_LENGTH
+                + " characters (max " + DataManager.MAX_PASSWORD_LENGTH + ")"), c);
+        c.gridy = 6; form.add(new JLabel("Confirm password"), c);
+        c.gridy = 7; form.add(confirmField, c);
+        c.gridy = 8; form.add(errorLabel, c);
+        c.gridy = 9; form.add(registerButton, c);
+        c.gridy = 10; form.add(backButton, c);
 
         add(form);
     }

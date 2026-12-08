@@ -21,18 +21,32 @@ find src -name '*.java' -print0 | xargs -0 javac -cp lib/sqlite-jdbc.jar -d out
 java -cp "out:lib/sqlite-jdbc.jar" violetwall.gui.Main
 ```
 
-The first launch creates `database/violetwall.db`. Use Register to create a student account.
+The repository includes `database/violetwall.db`, which already holds the demo accounts and sample data below. If the file is missing, the next launch builds a new one from `database/schema.sql` with only the two administrator accounts. Use Register to create more student accounts.
 
-### Administrator accounts
+### Demo accounts
 
-Registration only creates students. On launch, the app creates these administrator accounts if they don't exist yet:
+For the demo, we created two student accounts that share the password `123456`:
 
-| Username | Password |
-|---|---|
-| `admin1` | `654321` |
-| `admin2` | `132435` |
+| Username | Role | Password | Opens |
+|---|---|---|---|
+| `Aaron` | Student | `123456` | Home feed |
+| `Mandy` | Student | `123456` | Home feed |
+| `admin1` | Administrator | `654321` | Pending Reports |
+| `admin2` | Administrator | `132435` | Pending Reports |
 
-Log in with either one to open the Pending Reports screen. The list lives in `DEFAULT_ADMINS` in `DataManager`. To make another account an administrator, run `sqlite3 database/violetwall.db "UPDATE users SET role='admin' WHERE username='NAME';"`.
+The database stores only salted PBKDF2-SHA256 hashes, never plain-text passwords. These passwords are for the demo only.
+
+Registration only creates students. On every launch, the app creates `admin1` and `admin2` if they don't exist yet. The list lives in `DEFAULT_ADMINS` in `DataManager`. To make another account an administrator, run `sqlite3 database/violetwall.db "UPDATE users SET role='admin' WHERE username='NAME';"`.
+
+### Sample data
+
+| Post | Author | Category | Notes |
+|---|---|---|---|
+| Aaron TEST | `Aaron` | Academics | 2 comments (one anonymous), 2 likes |
+| TEST campus life | `Mandy`, shown as Anonymous | Campus Life | Comments disabled, 1 like |
+| OOP Team Is Now Recruiting | `Mandy` | General Discussion | 1 like |
+
+There are no reports yet. To demo moderation, log in as a student, report a post, then log in as an administrator.
 
 ## What the GUI expects from DataManager
 

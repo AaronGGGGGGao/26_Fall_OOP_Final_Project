@@ -59,6 +59,7 @@ CREATE TABLE post_likes (
 
 -- REPORTS
 -- reporter_id identifies the user who filed the report
+-- a user may report the same post more than once; each report keeps its own reason
 -- reviewed_by stays NULL until an administrator records a decision
 CREATE TABLE reports (
     id          INTEGER PRIMARY KEY,
@@ -69,7 +70,6 @@ CREATE TABLE reports (
     decision    TEXT CHECK (decision IN ('dismiss', 'remove')),
     reviewed_by INTEGER REFERENCES users(id) ON DELETE RESTRICT,
     reviewed_at TEXT,
-    UNIQUE (post_id, reporter_id),
     CHECK (
         (decision IS NULL AND reviewed_by IS NULL AND reviewed_at IS NULL)
         OR

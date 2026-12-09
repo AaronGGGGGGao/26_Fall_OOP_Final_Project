@@ -462,7 +462,6 @@ public class Database {
                 INSERT INTO reports (post_id, reporter_id, reason)
                 SELECT v.id, u.id, ? FROM visible_posts AS v CROSS JOIN users AS u
                 WHERE v.id = ? AND u.id = ?
-                ON CONFLICT (post_id, reporter_id) DO NOTHING
                 RETURNING id
                 """;
 

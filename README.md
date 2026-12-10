@@ -13,12 +13,22 @@ Java Swing GUI for VioletWall. One `MainGUI` window that switches panels with `C
 
 ## Run
 
-From the project root with JDK 21:
+From the project root with JDK 21.
+
+macOS / Linux:
 
 ```bash
 mkdir -p out
 find src -name '*.java' -print0 | xargs -0 javac -cp lib/sqlite-jdbc.jar -d out
 java -cp "out:lib/sqlite-jdbc.jar" violetwall.gui.Main
+```
+
+Windows (PowerShell):
+
+```powershell
+New-Item -ItemType Directory -Force out | Out-Null
+javac -encoding UTF-8 -cp lib/sqlite-jdbc.jar -d out (Get-ChildItem -Recurse src -Filter *.java).FullName
+java -cp "out;lib/sqlite-jdbc.jar" violetwall.gui.Main
 ```
 
 The repository includes `database/violetwall.db`, which already holds the demo accounts and sample data below. If the file is missing, the next launch builds a new one from `database/schema.sql` with only the two administrator accounts. Use Register to create more student accounts.
